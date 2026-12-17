@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Shows: ratings, votes and decades</title>
+<meta name="description" content="Interactive adaptation of a two-page Power BI report on a Top 250 TV list: ratings, vote counts, episode counts, decades, type and age classification.">
+<style>
+:root{
+  --bg:#0b0b0c; --panel:#151517; --card:#1c1c1f; --line:#2b2b30;
+  --text:#f4f3ee; --muted:#a3a199; --gold:#e3b93b; --pale:#f2e4a8; --dim:#6f6d66;
+  --radius:12px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:400 16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(14px,4vw,36px)}
+a{color:var(--pale)}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+header{padding:clamp(28px,6vw,64px) 0 20px}
+.eyebrow{
+  display:inline-block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--gold);border:1px solid #3a3320;background:#1a1710;border-radius:999px;
+  padding:5px 12px;margin-bottom:18px;
+}
+h1{font-size:clamp(30px,5.4vw,54px);max-width:20ch}
+h1 em{font-style:normal;color:var(--gold)}
+.sub{margin:14px 0 0;max-width:64ch;color:var(--muted);font-size:clamp(15px,1.7vw,18px)}
+.sub strong{color:var(--text);font-weight:600}
+
+.notice{
+  margin:26px 0 0;padding:16px 18px;border-radius:var(--radius);
+  background:linear-gradient(180deg,#1a1710,#141310);border:1px solid #3a3320;
+  font-size:14px;color:#d9d4c2;
+}
+.notice b{color:var(--pale)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:26px 0 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 16px 14px}
+.kpi .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.kpi .v{font-size:clamp(24px,3.4vw,32px);font-weight:700;color:var(--pale);margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi .n{font-size:12px;color:var(--dim);margin-top:2px}
+
+.filters{
+  position:sticky;top:0;z-index:20;margin:28px 0 0;padding:14px;
+  background:rgba(11,11,12,.94);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:var(--radius);
+}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+label.f{display:block}
+label.f span{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+input[type=search],select{
+  width:100%;background:#101012;color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:9px 10px;font:inherit;font-size:14px;
+}
+input[type=search]:focus,select:focus{outline:2px solid var(--gold);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--gold);margin:6px 0 0}
+.rangeval{font-size:13px;color:var(--pale);font-variant-numeric:tabular-nums}
+.reset{
+  background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;
+  padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;
+}
+.reset:hover{border-color:var(--gold);color:var(--pale)}
+
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 0}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.panel h2{font-size:15px;letter-spacing:.01em}
+.panel .cap{font-size:12.5px;color:var(--muted);margin:4px 0 14px}
+
+/* bars */
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px}
+.bars .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:5px}
+.bars .plot{flex:1;width:100%;display:flex;align-items:flex-end}
+.bars .bar{width:100%;background:linear-gradient(180deg,var(--gold),#8d6f1c);border-radius:4px 4px 0 0;min-height:2px;transition:height .25s ease}
+.bars .lab{font-size:10.5px;color:var(--dim);white-space:nowrap}
+.bars .num{font-size:11px;color:var(--pale);font-variant-numeric:tabular-nums}
+
+.hbars{display:flex;flex-direction:column;gap:2px}
+.hrow{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;line-height:1.3}
+.hrow .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.hrow .val{color:var(--pale);font-variant-numeric:tabular-nums;flex:none}
+.track{height:7px;background:#232326;border-radius:4px;overflow:hidden;margin:3px 0 8px}
+.fill{height:100%;background:linear-gradient(90deg,#8d6f1c,var(--gold));border-radius:4px}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:#1a1a1d}
+.tblwrap{max-height:420px;overflow:auto;border-radius:8px}
+.count{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+
+.notes{margin:26px 0 0;padding:20px;border-left:3px solid var(--gold);background:#121214;border-radius:0 var(--radius) var(--radius) 0}
+.notes h2{font-size:15px;margin-bottom:10px}
+.notes ul{margin:0;padding-left:20px;color:#cfccc2;font-size:14px}
+.notes li{margin:7px 0}
+.notes b{color:var(--pale)}
+footer{margin:40px 0 60px;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+.empty{padding:26px;text-align:center;color:var(--muted);font-size:14px}
+#selftest{display:none;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;background:#101012;border:1px solid var(--line);padding:12px;border-radius:8px;margin:16px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">Project write-up · Power BI</span>
+  <h1>The Top 250 TV list, <em>sorted every way I could think of</em></h1>
+  <p class="sub">A two-page Power BI report on a Top 250 TV ranking, and this interactive adaptation of it. Same figures, same questions, different tool.</p>
+</header>
+
+<div class="notice">
+  <b>Two versions of one project.</b> The original is a native Power BI report (two pages: <i>General Trends &amp; Popularity</i> and <i>Deep Dive into Episodes &amp; Viewers</i>) that stays in its own file. This page is an HTML adaptation built from the same figures so the filters can be tried without Power BI. It is not a Power BI Service share.
+</div>
+
+<section class="kpis" aria-label="Headline figures for the current selection">
+  <div class="kpi"><div class="k">Shows in view</div><div class="v" id="k-rows">0</div><div class="n" id="k-rows-n">rows</div></div>
+  <div class="kpi"><div class="k">Distinct titles</div><div class="v" id="k-titles">0</div><div class="n">duplicate names merged</div></div>
+  <div class="kpi"><div class="k">Median rating</div><div class="v" id="k-med">0</div><div class="n">out of 10</div></div>
+  <div class="kpi"><div class="k">Votes in view</div><div class="v" id="k-votes">0</div><div class="n">sum of IMDb vote counts</div></div>
+  <div class="kpi"><div class="k">Median episodes</div><div class="v" id="k-eps">0</div><div class="n">per show</div></div>
+</section>
+
+<section class="filters" aria-label="Filters">
+  <div class="fgrid">
+    <label class="f"><span>Search title</span><input type="search" id="f-q" placeholder="e.g. office" autocomplete="off"></label>
+    <label class="f"><span>Type</span><select id="f-type"></select></label>
+    <label class="f"><span>Decade</span><select id="f-decade"></select></label>
+    <label class="f"><span>Classification</span><select id="f-cls"></select></label>
+    <label class="f"><span>Status</span><select id="f-status"></select></label>
+    <label class="f"><span>Minimum rating <span class="rangeval" id="f-rate-val">8.5</span></span><input type="range" id="f-rate" min="8.5" max="9.5" step="0.1" value="8.5"></label>
+    <label class="f"><span>Sort by</span><select id="f-sort">
+      <option value="rank">Rank</option>
+      <option value="rate">Rating</option>
+      <option value="votes">Votes</option>
+      <option value="eps">Episodes</option>
+      <option value="title">Title</option>
+    </select></label>
+    <button class="reset" id="f-reset" type="button">Reset filters</button>
+  </div>
+</section>
+
+<section class="grid">
+  <div class="panel">
+    <h2>Shows by decade</h2>
+    <p class="cap">Count of shows whose run started in each decade. Decade is a field in the data, not something this page recalculates.</p>
+    <div class="bars" id="c-decade" role="img" aria-label="Bar chart of shows by decade"></div>
+  </div>
+  <div class="panel">
+    <h2>Rating distribution</h2>
+    <p class="cap">How many shows sit at each rating, in tenths. The whole list sits between 8.5 and 9.5, which is the first thing worth knowing about it.</p>
+    <div class="bars" id="c-rate" role="img" aria-label="Bar chart of the rating distribution"></div>
+  </div>
+  <div class="panel">
+    <h2>Most rated shows</h2>
+    <p class="cap">Top ten by vote count. A vote is a person who rated the show, not a person who watched it.</p>
+    <div class="hbars" id="c-votes" role="img" aria-label="Bar chart of the ten shows with the most votes"></div>
+  </div>
+  <div class="panel">
+    <h2>Episodes against rating</h2>
+    <p class="cap">Each dot is a show: episodes across, rating up. Long does not mean better, and short does not mean slight.</p>
+    <div id="c-scatter" role="img" aria-label="Scatter plot of episode count against rating"></div>
+  </div>
+</section>
+
+<section class="panel" style="margin-top:14px">
+  <h2>Shows in the current selection</h2>
+  <p class="count" id="tbl-count"></p>
+  <div class="tblwrap">
+    <table>
+      <thead>
+        <tr><th>Rank</th><th>Show</th><th>Years</th><th>Type</th><th>Class</th><th class="n">Rating</th><th class="n">Votes</th><th class="n">Episodes</th></tr>
+      </thead>
+      <tbody id="tbl-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="notes">
+  <h2>How to read the numbers</h2>
+  <ul>
+    <li><b>Votes, not viewers.</b> The column called Viewers in the source is a count of IMDb user ratings. It is renamed here. Nothing in this data knows how many people watched a show.</li>
+    <li><b>The vote counts are rounded.</b> All 250 values are whole thousands (2,400,000; 971,000), so treat them as magnitudes, not exact counts. Any difference under about a thousand is noise.</li>
+    <li><b>250 rows, 245 distinct titles.</b> Five names appear twice as different shows: <i>The Office</i> (UK 2001, US 2005), <i>Twin Peaks</i> (1990 and 2017), <i>Battlestar Galactica</i> (2003 mini-series and 2004 series), <i>Dragon Ball</i> (1986 and 1995) and <i>Dragon Ball Z</i> (1989 and 1996). Counting rows and counting titles give different answers.</li>
+    <li><b>Ongoing shows have no end year.</b> 43 of the 250 rows are marked Ongoing, so their run length and end year are blank rather than zero.</li>
+    <li><b>It is one snapshot.</b> The ranking moves between snapshots, so this is a picture of one moment, not a permanent order.</li>
+  </ul>
+</section>
+
+<pre id="selftest"></pre>
+
+<footer>
+  Built with Power BI Desktop, then adapted to a single HTML page. Figures from the IMDb Top 250 TV list. One file, no external requests, no tracking.
+</footer>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var ROWS = [[1,"Breaking Bad","TV Series",9.5,2008,2013,"Ended","TV-MA",2400000,"2000s",62],[4,"Band of Brothers","TV Mini Series",9.4,2001,2001,"Single-Year","TV-MA",571000,"2000s",10],[5,"Chernobyl","TV Mini Series",9.3,2019,2019,"Single-Year","TV-MA",971000,"2010s",5],[6,"The Wire","TV Series",9.3,2002,2008,"Ended","TV-MA",411000,"2000s",60],[8,"The Sopranos","TV Series",9.2,1999,2007,"Ended","TV-MA",540000,"1990s",86],[13,"Game of Thrones","TV Series",9.2,2011,2019,"Ended","TV-MA",2500000,"2010s",74],[18,"Attack on Titan","TV Series",9.1,2013,2023,"Ended","TV-MA",641000,"2010s",98],[19,"The Last Dance","TV Mini Series",9.0,2020,2020,"Single-Year","TV-MA",170000,"2020s",10],[20,"Rick and Morty","TV Series",9.0,2013,null,"Ongoing","TV-MA",666000,"2010s",85],[22,"The Vietnam War","TV Mini Series",9.1,2017,2017,"Single-Year","TV-MA",32000,"2010s",10],[25,"Dexter: Resurrection","TV Series",9.2,2025,null,"Ongoing","TV-MA",46000,"2020s",10],[26,"Better Call Saul","TV Series",9.0,2015,2022,"Ended","TV-MA",757000,"2010s",63],[41,"The Pitt","TV Series",8.9,2025,null,"Ongoing","TV-MA",67000,"2020s",25],[43,"Dekalog","TV Mini Series",8.9,1989,1990,"Ended","TV-MA",32000,"1980s",10],[46,"True Detective","TV Series",8.9,2014,null,"Ongoing","TV-MA",717000,"2010s",31],[48,"Fargo","TV Series",8.8,2014,2024,"Ended","TV-MA",450000,"2010s",51],[51,"Persona","TV Series",8.9,2018,2024,"Ended","TV-MA",53000,"2010s",22],[52,"Apocalypse: The Second World War","TV Mini Series",9.0,2009,2009,"Single-Year","TV-MA",17000,"2000s",6],[54,"When They See Us","TV Mini Series",8.8,2019,2019,"Single-Year","TV-MA",151000,"2010s",4],[56,"Last Week Tonight with John Oliver","TV Series",8.8,2014,null,"Ongoing","TV-MA",101000,"2010s",394],[57,"It's Always Sunny in Philadelphia","TV Series",8.8,2005,null,"Ongoing","TV-MA",271000,"2000s",178],[59,"Succession","TV Series",8.8,2018,2023,"Ended","TV-MA",328000,"2010s",39],[60,"TVF Pitchers","TV Series",9.1,2015,2022,"Ended","TV-MA",76000,"2010s",10],[62,"Curb Your Enthusiasm","TV Series",8.8,2000,2024,"Ended","TV-MA",160000,"2000s",120],[64,"Das Boot","TV Mini Series",8.8,1985,1985,"Single-Year","TV-MA",37000,"1980s",3],[65,"BoJack Horseman","TV Series",8.8,2014,2020,"Ended","TV-MA",216000,"2010s",76],[68,"Bleach: Thousand-Year Blood War","TV Series",9.0,2022,null,"Ongoing","TV-MA",65000,"2020s",41],[77,"Twin Peaks","TV Series",8.7,1990,1991,"Ended","TV-MA",236000,"1990s",30],[78,"Chappelle's Show","TV Series",8.8,2003,2006,"Ended","TV-MA",77000,"2000s",33],[79,"Vinland Saga","TV Series",8.8,2019,2023,"Ended","TV-MA",109000,"2010s",48],[81,"Narcos","TV Series",8.7,2015,2017,"Ended","TV-MA",509000,"2010s",30],[83,"South Park","TV Series",8.7,1997,null,"Ongoing","TV-MA",430000,"1990s",335],[86,"Ted Lasso","TV Series",8.8,2020,null,"Ongoing","TV-MA",414000,"2020s",35],[88,"Black Mirror","TV Series",8.7,2011,null,"Ongoing","TV-MA",708000,"2010s",33],[89,"Peaky Blinders","TV Series",8.7,2013,2022,"Ended","TV-MA",728000,"2010s",36],[92,"Six Feet Under","TV Series",8.7,2001,2005,"Ended","TV-MA",161000,"2000s",63],[93,"Berserk","TV Series",8.7,1997,1998,"Ended","TV-MA",69000,"1990s",25],[94,"Rome","TV Series",8.7,2005,2007,"Ended","TV-MA",198000,"2000s",22],[95,"Oz","TV Series",8.7,1997,2003,"Ended","TV-MA",114000,"1990s",56],[97,"Dark","TV Series",8.7,2017,2020,"Ended","TV-MA",505000,"2010s",26],[98,"Fleabag","TV Series",8.7,2016,2019,"Ended","TV-MA",232000,"2010s",12],[99,"The Shield","TV Series",8.7,2002,2008,"Ended","TV-MA",94000,"2000s",89],[103,"Peep Show","TV Series",8.7,2003,2015,"Ended","TV-MA",71000,"2000s",54],[104,"Mad Men","TV Series",8.7,2007,2015,"Ended","TV-MA",279000,"2000s",92],[105,"Severance","TV Series",8.7,2022,null,"Ongoing","TV-MA",340000,"2020s",20],[107,"Blue Eye Samurai","TV Series",8.7,2023,null,"Ongoing","TV-MA",95000,"2020s",9],[108,"Invincible","TV Series",8.7,2021,null,"Ongoing","TV-MA",286000,"2020s",26],[121,"The Marvelous Mrs. Maisel","TV Series",8.7,2017,2023,"Ended","TV-MA",153000,"2010s",43],[122,"How to with John Wilson","TV Series",8.7,2020,2023,"Ended","TV-MA",16000,"2020s",18],[124,"The Boys","TV Series",8.6,2019,null,"Ongoing","TV-MA",798000,"2010s",40],[125,"The Thick of It","TV Series",8.7,2005,2012,"Ended","TV-MA",28000,"2000s",24],[127,"1883","TV Mini Series",8.7,2021,2022,"Ended","TV-MA",149000,"2020s",10],[136,"Dexter","TV Series",8.6,2006,2013,"Ended","TV-MA",869000,"2000s",96],[138,"Atlanta","TV Series",8.6,2016,2022,"Ended","TV-MA",96000,"2010s",41],[139,"Deadwood","TV Series",8.6,2004,2006,"Ended","TV-MA",125000,"2000s",36],[141,"Mr Inbetween","TV Series",8.7,2018,2021,"Ended","TV-MA",43000,"2010s",26],[142,"House of Cards","TV Series",8.6,2013,2018,"Ended","TV-MA",550000,"2010s",73],[143,"The Crown","TV Series",8.6,2016,2023,"Ended","TV-MA",273000,"2010s",60],[144,"Daredevil","TV Series",8.6,2015,2018,"Ended","TV-MA",513000,"2010s",39],[146,"It's a Sin","TV Mini Series",8.6,2021,2021,"Single-Year","TV-MA",40000,"2020s",5],[147,"The Bridge","TV Series",8.6,2011,2018,"Ended","TV-MA",82000,"2010s",38],[149,"Primal","TV Series",8.6,2019,null,"Ongoing","TV-MA",26000,"2010s",21],[150,"Mindhunter","TV Series",8.6,2017,2019,"Ended","TV-MA",376000,"2010s",19],[154,"Shōgun","TV Series",8.6,2024,2026,"Ended","TV-MA",226000,"2020s",12],[155,"The Offer","TV Mini Series",8.6,2022,2022,"Single-Year","TV-MA",48000,"2020s",10],[159,"The Penguin","TV Mini Series",8.6,2024,2024,"Single-Year","TV-MA",209000,"2020s",8],[162,"Gomorrah","TV Series",8.6,2014,2021,"Ended","TV-MA",48000,"2010s",58],[163,"Pose","TV Series",8.6,2018,2021,"Ended","TV-MA",36000,"2010s",26],[166,"Scavengers Reign","TV Mini Series",8.6,2023,2023,"Single-Year","TV-MA",32000,"2020s",12],[167,"The Bureau","TV Series",8.7,2015,2020,"Ended","TV-MA",18000,"2010s",50],[170,"The Newsroom","TV Series",8.6,2012,2014,"Ended","TV-MA",132000,"2010s",25],[172,"Archer","TV Series",8.6,2009,2023,"Ended","TV-MA",173000,"2000s",143],[173,"Boardwalk Empire","TV Series",8.6,2010,2014,"Ended","TV-MA",213000,"2010s",56],[175,"Dopesick","TV Mini Series",8.6,2021,2021,"Single-Year","TV-MA",88000,"2020s",8],[178,"Justified","TV Series",8.6,2010,2015,"Ended","TV-MA",127000,"2010s",78],[180,"The Family Man","TV Series",8.7,2019,null,"Ongoing","TV-MA",106000,"2010s",20],[184,"Demon Slayer: Kimetsu no Yaiba","TV Series",8.6,2019,2024,"Ended","TV-MA",198000,"2010s",69],[185,"What We Do in the Shadows","TV Series",8.6,2019,2024,"Ended","TV-MA",121000,"2010s",61],[189,"The Haunting of Hill House","TV Mini Series",8.5,2018,2018,"Single-Year","TV-MA",315000,"2010s",10],[193,"Samurai Champloo","TV Series",8.5,2004,2005,"Ended","TV-MA",61000,"2000s",26],[195,"Flight of the Conchords","TV Series",8.5,2007,2009,"Ended","TV-MA",69000,"2000s",22],[196,"The Rehearsal","TV Series",8.5,2022,null,"Ongoing","TV-MA",34000,"2020s",12],[198,"The Queen's Gambit","TV Mini Series",8.5,2020,2020,"Single-Year","TV-MA",631000,"2020s",7],[201,"Mr. Robot","TV Series",8.5,2015,2019,"Ended","TV-MA",450000,"2010s",45],[202,"I'm Alan Partridge","TV Series",8.6,1997,2002,"Ended","TV-MA",23000,"1990s",12],[203,"Black Sun","TV Series",8.8,2017,2020,"Ended","TV-MA",13000,"2010s",20],[204,"The Last of Us","TV Series",8.5,2023,null,"Ongoing","TV-MA",694000,"2020s",17],[207,"Samurai Jack","TV Series",8.5,2001,2017,"Ended","TV-MA",64000,"2000s",62],[209,"Solo Leveling","TV Series",8.6,2024,null,"Ongoing","TV-MA",88000,"2020s",26],[210,"Happy Valley","TV Series",8.5,2014,2023,"Ended","TV-MA",71000,"2010s",18],[214,"Spartacus","TV Series",8.5,2010,2013,"Ended","TV-MA",269000,"2010s",33],[216,"Derry Girls","TV Series",8.5,2018,2022,"Ended","TV-MA",71000,"2010s",19],[217,"Yellowstone","TV Series",8.6,2018,2024,"Ended","TV-MA",287000,"2010s",53],[218,"Twin Peaks","TV Series",8.5,2017,2017,"Single-Year","TV-MA",85000,"2010s",18],[221,"Sons of Anarchy","TV Series",8.5,2008,2014,"Ended","TV-MA",344000,"2000s",92],[224,"The Bear","TV Series",8.5,2022,null,"Ongoing","TV-MA",288000,"2020s",39],[225,"Louie","TV Series",8.5,2010,2015,"Ended","TV-MA",85000,"2010s",61],[227,"Jujutsu Kaisen","TV Series",8.5,2020,null,"Ongoing","TV-MA",164000,"2020s",48],[228,"The Eric Andre Show","TV Series",8.5,2012,null,"Ongoing","TV-MA",23000,"2010s",68],[230,"Neon Genesis Evangelion","TV Series",8.5,1995,1996,"Ended","TV-MA",101000,"1990s",26],[231,"The Office","TV Series",8.5,2001,2003,"Ended","TV-MA",130000,"2000s",14],[232,"Trailer Park Boys","TV Series",8.5,2001,2026,"Ended","TV-MA",56000,"2000s",116],[233,"Spartacus: Gods of the Arena","TV Mini Series",8.5,2011,2011,"Single-Year","TV-MA",151000,"2010s",6],[234,"My Brilliant Friend","TV Series",8.6,2018,2024,"Ended","TV-MA",22000,"2010s",34],[236,"Brass Eye","TV Series",8.6,1997,2001,"Ended","TV-MA",12000,"1990s",7],[237,"Silicon Valley","TV Series",8.5,2014,2019,"Ended","TV-MA",177000,"2010s",53],[243,"Rurôni Kenshin: Meiji kenkaku romantan - Tsuioku-hen","TV Mini Series",8.6,1999,1999,"Single-Year","TV-MA",18000,"1990s",4],[244,"Shameless","TV Series",8.5,2011,2021,"Ended","TV-MA",317000,"2010s",134],[245,"Hannibal","TV Series",8.5,2013,2015,"Ended","TV-MA",297000,"2010s",39],[249,"Formula 1: Drive to Survive","TV Series",8.5,2019,null,"Ongoing","TV-MA",58000,"2010s",71],[16,"Fullmetal Alchemist: Brotherhood","TV Series",9.1,2009,2010,"Ended","TV-14",229000,"2000s",68],[23,"Sherlock","TV Series",9.0,2010,2017,"Ended","TV-14",1100000,"2010s",15],[27,"Arcane","TV Series",9.0,2021,2024,"Ended","TV-14",410000,"2020s",18],[28,"The Office","TV Series",9.0,2005,2013,"Ended","TV-14",790000,"2000s",188],[31,"Scam 1992: The Harshad Mehta Story","TV Mini Series",9.2,2020,2020,"Single-Year","TV-14",167000,"2020s",10],[34,"Hunter x Hunter","TV Series",9.0,2011,2014,"Ended","TV-14",172000,"2010s",148],[36,"Firefly","TV Series",8.9,2002,2003,"Ended","TV-14",294000,"2000s",14],[37,"The Civil War","TV Mini Series",9.0,1990,1990,"Single-Year","TV-14",22000,"1990s",9],[38,"Death Note","TV Series",8.9,2006,2007,"Ended","TV-14",440000,"2000s",37],[45,"Cowboy Bebop","TV Series",8.9,1998,1999,"Ended","TV-14",158000,"1990s",26],[47,"Nathan for You","TV Series",8.9,2013,2017,"Ended","TV-14",45000,"2010s",32],[49,"Taskmaster","TV Series",9.0,2015,null,"Ongoing","TV-14",26000,"2010s",192],[50,"Frieren: Beyond Journey's End","TV Series",8.9,2023,null,"Ongoing","TV-14",50000,"2020s",29],[55,"Friends","TV Series",8.9,1994,2004,"Ended","TV-14",1200000,"1990s",235],[58,"The West Wing","TV Series",8.9,1999,2006,"Ended","TV-14",93000,"1990s",155],[61,"One Piece","TV Series",9.0,1999,null,"Ongoing","TV-14",319000,"1990s",1158],[63,"Monty Python's Flying Circus","TV Series",8.8,1969,1974,"Ended","TV-14",83000,"1960s",45],[66,"When Life Gives You Tangerines","TV Series",9.1,2025,2025,"Single-Year","TV-14",26000,"2020s",16],[69,"Panchayat","TV Series",9.0,2020,null,"Ongoing","TV-14",110000,"2020s",32],[74,"Freaks and Geeks","TV Series",8.8,1999,2000,"Ended","TV-14",161000,"1990s",18],[85,"Kota Factory","TV Series",9.0,2019,2021,"Ended","TV-14",89000,"2010s",15],[90,"My Mister","TV Series",9.0,2018,2018,"Single-Year","TV-14",14000,"2010s",16],[91,"Steins;Gate","TV Series",8.8,2011,2015,"Ended","TV-14",86000,"2010s",26],[96,"X-Men '97","TV Series",8.7,2024,null,"Ongoing","TV-14",47000,"2020s",12],[101,"The Grand Tour","TV Series",8.7,2016,2024,"Ended","TV-14",92000,"2010s",46],[102,"Battlestar Galactica","TV Series",8.7,2004,2009,"Ended","TV-14",183000,"2000s",74],[106,"Monster","TV Series",8.7,2004,2005,"Ended","TV-14",61000,"2000s",75],[111,"The Simpsons","TV Series",8.6,1989,null,"Ongoing","TV-14",458000,"1980s",856],[112,"House","TV Series",8.7,2004,2012,"Ended","TV-14",570000,"2000s",176],[114,"Arrested Development","TV Series",8.6,2003,2019,"Ended","TV-14",337000,"2000s",84],[115,"Mahabharat","TV Series",8.9,1988,1990,"Ended","TV-14",26000,"1980s",94],[118,"Friday Night Lights","TV Series",8.7,2006,2011,"Ended","TV-14",77000,"2000s",76],[119,"Line of Duty","TV Series",8.7,2012,2026,"Ended","TV-14",77000,"2010s",37],[123,"Stranger Things","TV Series",8.6,2016,2025,"Ended","TV-14",1500000,"2010s",42],[126,"This Is Us","TV Series",8.7,2016,2022,"Ended","TV-14",170000,"2010s",106],[128,"Father Ted","TV Series",8.6,1995,1998,"Ended","TV-14",47000,"1990s",25],[129,"Behzat Ç: An Ankara Detective Story","TV Series",8.8,2010,2019,"Ended","TV-14",35000,"2010s",105],[130,"Code Geass","TV Series",8.7,2006,2008,"Ended","TV-14",95000,"2000s",54],[133,"Parks and Recreation","TV Series",8.6,2009,2015,"Ended","TV-14",306000,"2000s",124],[135,"The X-Files","TV Series",8.6,1993,2018,"Ended","TV-14",265000,"1990s",217],[137,"Ramayan","TV Series",9.0,1987,1988,"Ended","TV-14",26000,"1980s",78],[140,"The Mandalorian","TV Series",8.6,2019,null,"Ongoing","TV-14",635000,"2010s",25],[148,"Poirot","TV Series",8.6,1989,2013,"Ended","TV-14",57000,"1980s",70],[152,"Lonesome Dove","TV Mini Series",8.7,1989,1989,"Single-Year","TV-14",29000,"1980s",4],[156,"Haikyu!!","TV Series",8.7,2014,2020,"Ended","TV-14",47000,"2010s",89],[158,"Crash Landing on You","TV Series",8.7,2019,2020,"Ended","TV-14",53000,"2010s",19],[161,"The Jinx: The Life and Deaths of Robert Durst","TV Series",8.6,2015,2024,"Ended","TV-14",57000,"2010s",12],[171,"Homicide: Life on the Street","TV Series",8.7,1993,1999,"Ended","TV-14",16000,"1990s",122],[174,"Critical Role","TV Series",9.0,2015,null,"Ongoing","TV-14",15000,"2010s",380],[176,"Mystery Science Theater 3000","TV Series",8.6,1988,1999,"Ended","TV-14",27000,"1980s",199],[177,"Andor","TV Series",8.6,2022,2025,"Ended","TV-14",246000,"2020s",24],[183,"Yeh Meri Family","TV Series",8.9,2018,null,"Ongoing","TV-14",27000,"2010s",22],[186,"Dragon Ball","TV Series",8.5,1986,1989,"Ended","TV-14",73000,"1980s",153],[187,"Battlestar Galactica","TV Mini Series",8.5,2003,2003,"Single-Year","TV-14",84000,"2000s",2],[190,"Dragon Ball","TV Series",8.5,1995,2003,"Ended","TV-14",72000,"1990s",153],[191,"Endeavour","TV Series",8.6,2012,2023,"Ended","TV-14",37000,"2010s",36],[192,"The Venture Bros.","TV Series",8.6,2003,2018,"Ended","TV-14",30000,"2000s",86],[197,"The IT Crowd","TV Series",8.5,2006,2013,"Ended","TV-14",172000,"2000s",25],[199,"Coupling","TV Series",8.5,2000,2004,"Ended","TV-14",50000,"2000s",28],[205,"Detectorists","TV Series",8.6,2014,2022,"Ended","TV-14",25000,"2010s",20],[206,"Ezel","TV Series",8.6,2009,2011,"Ended","TV-14",42000,"2000s",71],[208,"Making a Murderer","TV Series",8.5,2015,2018,"Ended","TV-14",107000,"2010s",20],[213,"Impractical Jokers","TV Series",8.5,2011,null,"Ongoing","TV-14",50000,"2010s",319],[215,"Spaced","TV Series",8.5,1999,2001,"Ended","TV-14",60000,"1990s",14],[219,"Mob Psycho 100","TV Series",8.5,2016,2022,"Ended","TV-14",59000,"2010s",37],[222,"Mind Your Language","TV Series",8.7,1977,1986,"Ended","TV-14",10000,"1970s",42],[223,"Alchemy of Souls","TV Series",8.7,2022,2023,"Ended","TV-14",25000,"2020s",30],[238,"Schitt's Creek","TV Series",8.5,2015,2020,"Ended","TV-14",165000,"2010s",80],[239,"The Expanse","TV Series",8.5,2015,2022,"Ended","TV-14",186000,"2010s",62],[240,"Futurama","TV Series",8.5,1999,null,"Ongoing","TV-14",273000,"1990s",180],[246,"Gintama","TV Series",8.7,2005,2021,"Ended","TV-14",19000,"2000s",375],[2,"Planet Earth II","TV Mini Series",9.4,2016,2016,"Single-Year","TV-G",168000,"2010s",6],[3,"Planet Earth","TV Mini Series",9.4,2006,2006,"Single-Year","TV-PG",229000,"2000s",11],[7,"Avatar: The Last Airbender","TV Series",9.3,2005,2008,"Ended","TV-Y7-FV",415000,"2000s",62],[9,"Blue Planet II","TV Mini Series",9.3,2017,2017,"Single-Year","TV-G",53000,"2010s",7],[10,"Cosmos: A Spacetime Odyssey","TV Mini Series",9.2,2014,2014,"Single-Year","TV-PG",135000,"2010s",13],[11,"Cosmos","TV Mini Series",9.3,1980,1980,"Single-Year","TV-PG",49000,"1980s",13],[12,"Our Planet","TV Series",9.2,2019,2023,"Ended","TV-PG",58000,"2010s",12],[14,"Bluey","TV Series",9.3,2018,null,"Ongoing","TV-Y",41000,"2010s",195],[15,"The World at War","TV Series",9.2,1973,1974,"Ended","TV-PG",34000,"1970s",26],[17,"Life","TV Mini Series",9.1,2009,2009,"Single-Year","TV-G",46000,"2000s",11],[21,"The Twilight Zone","TV Series",9.0,1959,1964,"Ended","TV-PG",102000,"1950s",156],[24,"Batman: The Animated Series","TV Series",9.0,1992,1995,"Ended","TV-PG",130000,"1990s",85],[29,"The Blue Planet","TV Series",9.0,2001,2001,"Single-Year","TV-G",47000,"2000s",8],[30,"Clarkson's Farm","TV Series",9.0,2021,null,"Ongoing","TV-PG",77000,"2020s",33],[32,"Frozen Planet","TV Mini Series",9.0,2011,2012,"Ended","TV-PG",36000,"2010s",10],[33,"Human Planet","TV Mini Series",9.0,2011,2011,"Single-Year","TV-PG",30000,"2010s",8],[35,"Only Fools and Horses","TV Series",9.0,1981,2003,"Ended","TV-PG",62000,"1980s",64],[39,"As If","TV Series",9.0,2021,2025,"Ended","Not Rated",31000,"2020s",68],[40,"Gravity Falls","TV Series",8.9,2012,2016,"Ended","TV-Y7",163000,"2010s",41],[42,"Seinfeld","TV Series",8.9,1989,1998,"Ended","TV-PG",373000,"1980s",172],[44,"The Beatles: Get Back","TV Mini Series",8.9,2021,2021,"Single-Year","PG-13",33000,"2020s",3],[53,"Africa","TV Mini Series",8.9,2013,2013,"Single-Year","TV-PG",20000,"2010s",7],[67,"Fawlty Towers","TV Series",8.8,1975,1979,"Ended","TV-PG",106000,"1970s",12],[70,"Dragon Ball Z","TV Series",8.8,1996,2003,"Ended","TV-PG",166000,"1990s",277],[71,"Blackadder Goes Forth","TV Series",8.8,1989,1989,"Single-Year","TV-PG",61000,"1980s",6],[72,"Leyla and Mecnun","TV Series",9.0,2011,2023,"Ended","TV-PG",100000,"2010s",144],[73,"The Chosen","TV Series",9.1,2017,null,"Ongoing","TV-PG",62000,"2010s",44],[75,"Pride and Prejudice","TV Mini Series",8.8,1995,1995,"Single-Year","TV-PG",100000,"1990s",6],[76,"Dragon Ball Z","TV Series",8.8,1989,1996,"Ended","TV-PG",98000,"1980s",291],[80,"Gullak","TV Series",9.1,2019,null,"Ongoing","Not Rated",27000,"2010s",20],[82,"I, Claudius","TV Mini Series",8.8,1976,1976,"Single-Year","Not Rated",21000,"1970s",13],[84,"Reply 1988","TV Series",9.0,2015,2016,"Ended","Not Rated",17000,"2010s",20],[87,"Over the Garden Wall","TV Mini Series",8.7,2014,2014,"Single-Year","TV-PG",82000,"2010s",10],[100,"Downton Abbey","TV Series",8.7,2010,2015,"Ended","TV-PG",238000,"2010s",52],[109,"Naruto: Shippuden","TV Series",8.7,2007,2017,"Ended","TV-PG",205000,"2000s",501],[110,"Star Trek: The Next Generation","TV Series",8.7,1987,1994,"Ended","TV-PG",145000,"1980s",176],[113,"Justice League Unlimited","TV Series",8.7,2004,2006,"Ended","TV-Y7-FV",24000,"2000s",39],[116,"The Adventures of Sherlock Holmes","TV Series",8.7,1984,1985,"Ended","TV-PG",26000,"1980s",13],[117,"One Punch Man","TV Series",8.7,2015,null,"Ongoing","TV-PG",208000,"2010s",39],[120,"Top Gear","TV Series",8.7,2002,2022,"Ended","TV-PG",134000,"2000s",328],[131,"Aspirants","TV Series",9.1,2021,null,"Ongoing","Not Rated",317000,"2020s",10],[132,"Adventure Time","TV Series",8.6,2010,2018,"Ended","TV-PG",126000,"2010s",289],[134,"Sarabhai V/S Sarabhai","TV Series",8.9,2004,2017,"Ended","TV-PG",19000,"2000s",79],[145,"Fighting Spirit","TV Series",8.8,2000,2002,"Ended","TV-PG",15000,"2000s",76],[151,"Blackadder II","TV Series",8.6,1986,1986,"Single-Year","TV-PG",53000,"1980s",6],[153,"Mr. Bean","TV Series",8.6,1990,1995,"Ended","Not Rated",145000,"1990s",15],[157,"The Return of Sherlock Holmes","TV Series",8.7,1986,1988,"Ended","TV-PG",15000,"1980s",13],[160,"El Chavo del Ocho","TV Series",8.7,1972,1983,"Ended","TV-PG",16000,"1970s",358],[164,"Yes Minister","TV Series",8.6,1980,1984,"Ended","TV-PG",18000,"1980s",22],[165,"Blackadder the Third","TV Series",8.6,1987,1987,"Single-Year","TV-PG",50000,"1980s",6],[168,"Greatest Events of WWII in Colour","TV Mini Series",8.6,2019,2019,"Single-Year","Not Rated",13000,"2010s",10],[169,"Anne with an E","TV Series",8.6,2017,2019,"Ended","TV-PG",76000,"2010s",27],[179,"The Bugs Bunny Show","TV Series",8.6,1960,1975,"Ended","TV-G",37000,"1960s",78],[181,"QI","TV Series",8.6,2003,null,"Ongoing","TV-PG",35000,"2000s",358],[182,"Young Justice","TV Series",8.6,2010,2022,"Ended","TV-PG",49000,"2010s",98],[188,"Justice League","TV Series",8.5,2001,2004,"Ended","TV-PG",56000,"2000s",52],[194,"Yes, Prime Minister","TV Series",8.6,1986,1987,"Ended","TV-PG",14000,"1980s",16],[200,"Rocket Boys","TV Series",8.8,2022,null,"Ongoing","Not Rated",20000,"2020s",16],[211,"Regular Show","TV Series",8.6,2010,2017,"Ended","TV-PG",69000,"2010s",244],[212,"Long Way Round","TV Mini Series",8.6,2004,2010,"Ended","TV-PG",17000,"2000s",10],[220,"Whose Line Is It Anyway?","TV Series",8.5,1998,2007,"Ended","TV-PG",48000,"1990s",220],[226,"Takopi's Original Sin","TV Mini Series",8.9,2025,2025,"Single-Year","Approved",18000,"2020s",6],[229,"Through the Wormhole","TV Series",8.6,2010,2017,"Ended","TV-PG",19000,"2010s",62],[235,"All Creatures Great & Small","TV Series",8.6,2020,null,"Ongoing","TV-PG",21000,"2020s",35],[241,"Fullmetal Alchemist","TV Series",8.5,2003,2004,"Ended","TV-PG",83000,"2000s",51],[242,"Skam","TV Series",8.6,2015,2017,"Ended","Not Rated",42000,"2010s",43],[247,"North & South","TV Mini Series",8.5,2004,2004,"Single-Year","TV-PG",37000,"2000s",4],[248,"Avrupa Yakasi","TV Series",8.6,2004,2009,"Ended","Not Rated",23000,"2000s",190],[250,"Doctor Who","TV Series",8.5,2005,2022,"Ended","TV-PG",260000,"2000s",175]];
+  var EXPECT = {"total": 250, "distinct": 245, "decade2010": 103, "mini": 39, "office": 2, "rate93": 10, "ongoing": 43, "tvma": 110, "combo": 55, "combo2": 13, "votesum": 48548000, "topvote": "Game of Thrones", "medrate": 8.7, "allround": 250};
+  var I = {rank:0,title:1,type:2,rate:3,start:4,end:5,status:6,cls:7,votes:8,decade:9,eps:10};
+
+  function uniq(i){
+    var seen = {}, out = [];
+    ROWS.forEach(function(r){ if(!seen[r[i]]){ seen[r[i]] = 1; out.push(r[i]); } });
+    return out;
+  }
+  function key(t){ return t.toLowerCase().replace(/[^a-z0-9]/g,''); }
+
+  var DECADES = ['1950s','1960s','1970s','1980s','1990s','2000s','2010s','2020s'];
+  var state = {q:'', type:'all', decade:'all', cls:'all', status:'all', rate:8.5, sort:'rank'};
+
+  function fill(sel, values, allLabel){
+    var el = document.getElementById(sel);
+    el.innerHTML = '<option value="all">' + allLabel + '</option>' +
+      values.map(function(v){ return '<option value="' + v + '">' + v + '</option>'; }).join('');
+  }
+  fill('f-type', uniq(I.type), 'All types');
+  fill('f-decade', DECADES, 'All decades');
+  fill('f-cls', uniq(I.cls), 'All classifications');
+  fill('f-status', uniq(I.status), 'All statuses');
+
+  function filtered(){
+    var q = state.q.trim().toLowerCase();
+    return ROWS.filter(function(r){
+      if(q && r[I.title].toLowerCase().indexOf(q) === -1) return false;
+      if(state.type !== 'all' && r[I.type] !== state.type) return false;
+      if(state.decade !== 'all' && r[I.decade] !== state.decade) return false;
+      if(state.cls !== 'all' && r[I.cls] !== state.cls) return false;
+      if(state.status !== 'all' && r[I.status] !== state.status) return false;
+      if(r[I.rate] < state.rate) return false;
+      return true;
+    });
+  }
+
+  function sorted(rows){
+    var s = state.sort, out = rows.slice();
+    if(s === 'title') out.sort(function(a,b){ return a[I.title].localeCompare(b[I.title]); });
+    else if(s === 'rate') out.sort(function(a,b){ return b[I.rate]-a[I.rate] || b[I.votes]-a[I.votes]; });
+    else if(s === 'votes') out.sort(function(a,b){ return b[I.votes]-a[I.votes]; });
+    else if(s === 'eps') out.sort(function(a,b){ return b[I.eps]-a[I.eps]; });
+    else out.sort(function(a,b){ return a[I.rank]-b[I.rank]; });
+    return out;
+  }
+
+  function median(arr){
+    if(!arr.length) return 0;
+    var a = arr.slice().sort(function(x,y){ return x-y; });
+    var m = Math.floor(a.length/2);
+    return a.length % 2 ? a[m] : (a[m-1]+a[m])/2;
+  }
+  function fVotes(v){
+    if(v >= 1e6) return (v/1e6).toFixed(1).replace(/\.0$/,'') + 'M';
+    if(v >= 1e3) return Math.round(v/1e3) + 'k';
+    return String(v);
+  }
+
+  function renderKpis(rows){
+    var votes = rows.reduce(function(s,r){ return s + r[I.votes]; }, 0);
+    var titles = {}; rows.forEach(function(r){ titles[key(r[I.title])] = 1; });
+    document.getElementById('k-rows').textContent = rows.length;
+    document.getElementById('k-rows-n').textContent = 'of ' + ROWS.length + ' rows';
+    document.getElementById('k-titles').textContent = Object.keys(titles).length;
+    document.getElementById('k-med').textContent = rows.length ? median(rows.map(function(r){ return r[I.rate]; })).toFixed(1) : '0';
+    document.getElementById('k-votes').textContent = fVotes(votes);
+    document.getElementById('k-eps').textContent = rows.length ? Math.round(median(rows.map(function(r){ return r[I.eps]; }))) : '0';
+  }
+
+  function barChart(el, labels, values, fmt){
+    var max = Math.max.apply(null, values.concat([1]));
+    el.innerHTML = labels.map(function(l,i){
+      var h = values[i] ? Math.max(Math.round(values[i] / max * 100), 1) : 0;
+      return '<div class="col"><div class="num">' + (values[i] ? fmt(values[i]) : '') + '</div>' +
+             '<div class="plot"><div class="bar" data-v="' + values[i] + '" style="height:' + h + '%"></div></div>' +
+             '<div class="lab">' + l + '</div></div>';
+    }).join('');
+  }
+
+  function renderDecade(rows){
+    var counts = DECADES.map(function(d){ return rows.filter(function(r){ return r[I.decade] === d; }).length; });
+    barChart(document.getElementById('c-decade'), DECADES, counts, function(v){ return v; });
+    document.getElementById('c-decade').setAttribute('aria-label',
+      'Shows by decade: ' + DECADES.map(function(d,i){ return d + ' ' + counts[i]; }).join(', ') + '.');
+  }
+
+  function renderRate(rows){
+    var bins = [], labels = [];
+    for(var v = 8.5; v <= 9.5001; v += 0.1){
+      var b = Math.round(v*10)/10;
+      labels.push(b.toFixed(1));
+      bins.push(rows.filter(function(r){ return Math.abs(r[I.rate] - b) < 0.001; }).length);
+    }
+    barChart(document.getElementById('c-rate'), labels, bins, function(v){ return v; });
+    document.getElementById('c-rate').setAttribute('aria-label',
+      'Rating distribution: ' + labels.map(function(l,i){ return l + ' ' + bins[i]; }).join(', ') + '.');
+  }
+
+  function renderVotes(rows){
+    var top = rows.slice().sort(function(a,b){ return b[I.votes]-a[I.votes]; }).slice(0,10);
+    var max = top.length ? top[0][I.votes] : 1;
+    document.getElementById('c-votes').innerHTML = top.map(function(r){
+      var w = Math.round(r[I.votes]/max*100);
+      return '<div class="hrow"><span class="t" title="' + r[I.title] + '">' + r[I.title] + '</span>' +
+             '<span class="val">' + fVotes(r[I.votes]) + '</span></div>' +
+             '<div class="track"><div class="fill" style="width:' + w + '%"></div></div>';
+    }).join('') || '<div class="empty">No shows in this selection.</div>';
+  }
+
+  function renderScatter(rows){
+    var W = 460, H = 210, pad = {l:34,r:8,t:10,b:26};
+    var maxEps = Math.max.apply(null, rows.map(function(r){ return r[I.eps]; }).concat([1]));
+    var x = function(e){ return pad.l + Math.log10(e+1)/Math.log10(maxEps+1) * (W-pad.l-pad.r); };
+    var y = function(v){ return pad.t + (9.5 - v)/1.0 * (H-pad.t-pad.b); };
+    var dots = rows.map(function(r){
+      return '<circle cx="' + x(r[I.eps]).toFixed(1) + '" cy="' + y(r[I.rate]).toFixed(1) + '" r="3.2" ' +
+        'fill="' + (r[I.type] === 'TV Mini Series' ? '#f2e4a8' : '#e3b93b') + '" fill-opacity=".72"></circle>';
+    }).join('');
+    var grid = [8.5,9.0,9.5].map(function(v){
+      return '<line x1="' + pad.l + '" x2="' + (W-pad.r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#2b2b30"></line>' +
+             '<text x="' + (pad.l-6) + '" y="' + (y(v)+3.5) + '" fill="#6f6d66" font-size="10" text-anchor="end">' + v.toFixed(1) + '</text>';
+    }).join('');
+    var ticks = [1,10,100,1000].filter(function(t){ return t <= maxEps; }).map(function(t){
+      return '<text x="' + x(t).toFixed(1) + '" y="' + (H-8) + '" fill="#6f6d66" font-size="10" text-anchor="middle">' + t + '</text>';
+    }).join('');
+    document.getElementById('c-scatter').innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="210" role="presentation">' + grid + dots + ticks + '</svg>' +
+      '<div style="font-size:11.5px;color:#6f6d66;display:flex;gap:14px;margin-top:2px">' +
+      '<span style="color:#e3b93b">&#9679; TV Series</span><span style="color:#f2e4a8">&#9679; TV Mini Series</span>' +
+      '<span style="margin-left:auto">episodes, log scale</span></div>';
+  }
+
+  function renderTable(rows){
+    var s = sorted(rows).slice(0, 25);
+    document.getElementById('tbl-count').textContent =
+      rows.length ? 'Showing ' + s.length + ' of ' + rows.length + ' shows, sorted by ' + state.sort + '.' : 'No shows match these filters.';
+    document.getElementById('tbl-body').innerHTML = s.map(function(r){
+      var years = r[I.start] + (r[I.end] ? '-' + r[I.end] : ' to now');
+      return '<tr><td class="n">' + r[I.rank] + '</td><td>' + r[I.title] + '</td><td>' + years + '</td><td>' +
+        r[I.type] + '</td><td>' + r[I.cls] + '</td><td class="n">' + r[I.rate].toFixed(1) + '</td><td class="n">' +
+        fVotes(r[I.votes]) + '</td><td class="n">' + r[I.eps] + '</td></tr>';
+    }).join('') || '<tr><td colspan="8" class="empty">Nothing matches. Try resetting a filter.</td></tr>';
+  }
+
+  function render(){
+    var rows = filtered();
+    renderKpis(rows);
+    renderDecade(rows);
+    renderRate(rows);
+    renderVotes(rows);
+    renderScatter(rows);
+    renderTable(rows);
+    return rows;
+  }
+
+  /* wire the controls */
+  var elQ = document.getElementById('f-q');
+  elQ.addEventListener('input', function(){ state.q = elQ.value; render(); });
+  ['type','decade','cls','status'].forEach(function(k){
+    var el = document.getElementById('f-' + k);
+    el.addEventListener('change', function(){ state[k] = el.value; render(); });
+  });
+  var elRate = document.getElementById('f-rate');
+  elRate.addEventListener('input', function(){
+    state.rate = parseFloat(elRate.value);
+    document.getElementById('f-rate-val').textContent = state.rate.toFixed(1);
+    render();
+  });
+  var elSort = document.getElementById('f-sort');
+  elSort.addEventListener('change', function(){ state.sort = elSort.value; render(); });
+  document.getElementById('f-reset').addEventListener('click', function(){
+    state = {q:'', type:'all', decade:'all', cls:'all', status:'all', rate:8.5, sort:'rank'};
+    elQ.value = ''; elRate.value = 8.5;
+    document.getElementById('f-rate-val').textContent = '8.5';
+    ['type','decade','cls','status'].forEach(function(k){ document.getElementById('f-' + k).value = 'all'; });
+    elSort.value = 'rank';
+    render();
+  });
+
+  /* deep links: ?q=office&decade=2010s&type=TV%20Mini%20Series&rate=9&sort=votes */
+  var p = new URLSearchParams(location.search);
+  if(p.get('q')){ state.q = p.get('q'); elQ.value = state.q; }
+  ['type','decade','cls','status','sort'].forEach(function(k){
+    if(p.get(k)){ state[k] = p.get(k); document.getElementById('f-' + k).value = state[k]; }
+  });
+  if(p.get('rate')){ state.rate = parseFloat(p.get('rate')); elRate.value = state.rate; document.getElementById('f-rate-val').textContent = state.rate.toFixed(1); }
+
+  render();
+
+  /* self test: open with ?selftest=1 */
+  if(p.get('selftest')){
+    var out = [], pass = 0, fail = 0;
+    function check(name, got, want){
+      var ok = String(got) === String(want);
+      ok ? pass++ : fail++;
+      out.push((ok ? 'PASS ' : 'FAIL ') + name + ': got ' + got + ', want ' + want);
+    }
+    function setState(s){
+      state = {q:'', type:'all', decade:'all', cls:'all', status:'all', rate:8.5, sort:'rank'};
+      Object.keys(s).forEach(function(k){ state[k] = s[k]; });
+      return render();
+    }
+    check('total rows', ROWS.length, EXPECT.total);
+    check('all rows render', setState({}).length, EXPECT.total);
+    check('distinct titles', document.getElementById('k-titles').textContent, EXPECT.distinct);
+    check('decade 2010s', setState({decade:'2010s'}).length, EXPECT.decade2010);
+    check('mini series', setState({type:'TV Mini Series'}).length, EXPECT.mini);
+    check('search office', setState({q:'office'}).length, EXPECT.office);
+    check('rating >= 9.3', setState({rate:9.3}).length, EXPECT.rate93);
+    check('status ongoing', setState({status:'Ongoing'}).length, EXPECT.ongoing);
+    check('classification TV-MA', setState({cls:'TV-MA'}).length, EXPECT.tvma);
+    check('2010s + TV-MA', setState({decade:'2010s', cls:'TV-MA'}).length, EXPECT.combo);
+    check('2010s + mini', setState({decade:'2010s', type:'TV Mini Series'}).length, EXPECT.combo2);
+    check('no match', setState({q:'zzzz'}).length, 0);
+    check('votes sum', setState({}).reduce(function(s,r){ return s + r[I.votes]; }, 0), EXPECT.votesum);
+    check('top by votes', sorted(setState({sort:'votes'}))[0][I.title], EXPECT.topvote);
+    check('median rating', document.getElementById('k-med').textContent, EXPECT.medrate);
+    check('all votes whole thousands', ROWS.filter(function(r){ return r[I.votes] % 1000 === 0; }).length, EXPECT.allround);
+    check('kpi rows text', document.getElementById('k-rows-n').textContent, 'of ' + EXPECT.total + ' rows');
+    var tb = document.getElementById('tbl-body').querySelectorAll('tr').length;
+    check('table caps at 25', tb, 25);
+    setState({});
+    var bars = document.querySelectorAll('#c-decade .bar');
+    var h10 = bars[6].getBoundingClientRect().height, h00 = bars[5].getBoundingClientRect().height;
+    var ratio = h10 / h00, want = EXPECT.decade2010 / 55;
+    check('decade bar scale within 4%', Math.abs(ratio - want) / want < 0.04, true);
+    check('decade bar count', bars.length, 8);
+    var pre = document.getElementById('selftest');
+    pre.style.display = 'block';
+    pre.textContent = out.join('\n') + '\n\n' + pass + ' passed, ' + fail + ' failed';
+    document.title = (fail ? 'SELFTEST FAIL ' + fail : 'SELFTEST PASS ' + pass) + ' | ' + document.title;
+  }
+})();
+</script>
+</body>
+</html>
